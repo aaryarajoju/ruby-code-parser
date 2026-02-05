@@ -1,28 +1,280 @@
 [
   {
     "type": "SRP",
-    "file": "test_code/sample.rb",
-    "class": "GodClass",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
     "score": 1.0,
-    "reason": "Class exposes 7 methods (limit: 4).",
+    "reason": "Class exposes 32 methods (limit: 4).",
     "location": {
-      "line": 5
+      "line": 11
     },
-    "context": "class GodClass\n  def initialize\n    #...\n  end\n\n  def load_users\n    #...\n  end",
+    "context": "class SignUpSheetController < ApplicationController\n  include AuthorizationHelper\n\n  require 'rgl/adjacency'\n  require 'rgl/dot'\n  require 'rgl/topsort'\n\n  def action_allowed?",
     "confidence": 0.95,
     "justification": "Heuristic fallback confirmation based on strong static signals.",
     "suggestion": "Extract collaborators and follow the cited principle."
   },
   {
+    "type": "SRP",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 1.0,
+    "reason": "Class directly instantiates 12 collaborators.",
+    "location": {
+      "line": 11
+    },
+    "context": "class SignUpSheetController < ApplicationController\n  include AuthorizationHelper\n\n  require 'rgl/adjacency'\n  require 'rgl/dot'\n  require 'rgl/topsort'\n\n  def action_allowed?",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "DIP",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 1.0,
+    "reason": "Directly instantiates 12 concrete collaborators; prefer dependency injection.",
+    "location": {
+      "line": 11
+    },
+    "context": "class SignUpSheetController < ApplicationController\n  include AuthorizationHelper\n\n  require 'rgl/adjacency'\n  require 'rgl/dot'\n  require 'rgl/topsort'\n\n  def action_allowed?",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "LAW_OF_DEMETER",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `list` contains a call chain of length 3.",
+    "location": {
+      "line": 187
+    },
+    "context": "def list\n    @participant = AssignmentParticipant.find(params[:id].to_i)\n    @assignment = @participant.assignment\n    @slots_filled = SignUpTopic.find_slots_filled(@assignment.id)\n    @slots_waitlisted = SignUpTopic.find_slots_waitlisted(@assignment.id)\n    @show_actions = true",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "LAW_OF_DEMETER",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `delete_signup` contains a call chain of length 3.",
+    "location": {
+      "line": 267
+    },
+    "context": "def delete_signup\n    participant = AssignmentParticipant.find(params[:id])\n    assignment = participant.assignment\n    drop_topic_deadline = assignment.due_dates.find_by(deadline_type_id: 6)\n    # A student who has already submitted work should not be allowed to drop his/her topic!\n    # (A student/team has submitted if participant directory_num is non-null or submitted_hyperlinks is non-null.)",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "LAW_OF_DEMETER",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `delete_signup_as_instructor` contains a call chain of length 3.",
+    "location": {
+      "line": 290
+    },
+    "context": "def delete_signup_as_instructor\n    # find participant using assignment using team and topic ids\n    team = Team.find(params[:id])\n    assignment = Assignment.find(team.parent_id)\n    user = TeamsParticipant.find_by(team_id: team.id).user\n    participant = AssignmentParticipant.find_by(user_id: user.id, parent_id: assignment.id)",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "LAW_OF_DEMETER",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `set_priority` contains a call chain of length 3.",
+    "location": {
+      "line": 311
+    },
+    "context": "def set_priority\n    participant = AssignmentParticipant.find_by(id: params[:participant_id])\n    assignment_id = SignUpTopic.find(params[:topic].first).assignment.id\n    team_id = participant.team.try(:id)\n    unless team_id\n      # Zhewei: team lazy initialization",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "LAW_OF_DEMETER",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `show_team` contains a call chain of length 3.",
+    "location": {
+      "line": 404
+    },
+    "context": "def show_team\n    assignment = Assignment.find(params[:assignment_id])\n    topic = SignUpTopic.find(params[:id])\n    if assignment && topic\n      @results = ad_info(assignment.id, topic.id)\n      @results.each do |result|",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "LAW_OF_DEMETER",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `update_max_choosers` contains a call chain of length 3.",
+    "location": {
+      "line": 479
+    },
+    "context": "def update_max_choosers(topic)\n    # While saving the max choosers you should be careful; if there are users who have signed up for this particular\n    # topic and are on waitlist, then they have to be converted to confirmed topic based on the availability. But if\n    # there are choosers already and if there is an attempt to decrease the max choosers, as of now I am not allowing\n    # it.\n    if SignedUpTeam.find_by(topic_id: topic.id).nil? || topic.max_choosers == params[:topic][:max_choosers]",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.65,
+    "reason": "Method `delete_all_topics_for_assignment` manipulates external state 3 times vs 0 local accesses.",
+    "location": {
+      "line": 110
+    },
+    "context": "def delete_all_topics_for_assignment\n    topics = SignUpTopic.where(assignment_id: params[:assignment_id])\n    topics.each(&:destroy)\n    flash[:success] = 'All topics have been deleted successfully.'\n    respond_to do |format|\n      format.html { redirect_to edit_assignment_path(params[:assignment_id]) }",
+    "confidence": 0.85,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.6,
+    "reason": "Method `delete_all_selected_topics` manipulates external state 3 times vs 1 local accesses.",
+    "location": {
+      "line": 121
+    },
+    "context": "def delete_all_selected_topics\n    load_all_selected_topics\n    @stopics.each(&:destroy)\n    flash[:success] = 'All selected topics have been deleted successfully.'\n    respond_to do |format|\n      format.html { redirect_to edit_assignment_path(params[:assignment_id]) + '#tabs-2' }",
+    "confidence": 0.8,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.7,
+    "reason": "Method `signup_as_instructor_action` manipulates external state 4 times vs 0 local accesses.",
+    "location": {
+      "line": 245
+    },
+    "context": "def signup_as_instructor_action\n    user = User.find_by(name: params[:username])\n    if user.nil? # validate invalid user\n      flash[:error] = 'That student does not exist!'\n    else\n      if AssignmentParticipant.exists? user_id: user.id, parent_id: params[:assignment_id]",
+    "confidence": 0.9,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.95,
+    "reason": "Method `delete_signup` manipulates external state 9 times vs 0 local accesses.",
+    "location": {
+      "line": 267
+    },
+    "context": "def delete_signup\n    participant = AssignmentParticipant.find(params[:id])\n    assignment = participant.assignment\n    drop_topic_deadline = assignment.due_dates.find_by(deadline_type_id: 6)\n    # A student who has already submitted work should not be allowed to drop his/her topic!\n    # (A student/team has submitted if participant directory_num is non-null or submitted_hyperlinks is non-null.)",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 1.0,
+    "reason": "Method `delete_signup_as_instructor` manipulates external state 13 times vs 0 local accesses.",
+    "location": {
+      "line": 290
+    },
+    "context": "def delete_signup_as_instructor\n    # find participant using assignment using team and topic ids\n    team = Team.find(params[:id])\n    assignment = Assignment.find(team.parent_id)\n    user = TeamsParticipant.find_by(team_id: team.id).user\n    participant = AssignmentParticipant.find_by(user_id: user.id, parent_id: assignment.id)",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.75,
+    "reason": "Method `set_priority` manipulates external state 6 times vs 1 local accesses.",
+    "location": {
+      "line": 311
+    },
+    "context": "def set_priority\n    participant = AssignmentParticipant.find_by(id: params[:participant_id])\n    assignment_id = SignUpTopic.find(params[:topic].first).assignment.id\n    team_id = participant.team.try(:id)\n    unless team_id\n      # Zhewei: team lazy initialization",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.85,
+    "reason": "Method `switch_original_topic_to_approved_suggested_topic` manipulates external state 7 times vs 0 local accesses.",
+    "location": {
+      "line": 424
+    },
+    "context": "def switch_original_topic_to_approved_suggested_topic\n    assignment = AssignmentParticipant.find(params[:id]).assignment\n    team_id = TeamsParticipant.team_id(assignment.id, session[:user].id)\n\n    # Tmp variable to store topic id before change\n    original_topic_id = SignedUpTeam.topic_id(assignment.id.to_i, session[:user].id)",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.7,
+    "reason": "Method `update_existing_topic` manipulates external state 4 times vs 0 local accesses.",
+    "location": {
+      "line": 470
+    },
+    "context": "def update_existing_topic(topic)\n    topic.topic_identifier = params[:topic][:topic_identifier]\n    update_max_choosers(topic)\n    topic.category = params[:topic][:category]\n    # topic.assignment_id = params[:id]\n    topic.save",
+    "confidence": 0.9,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.8,
+    "reason": "Method `update_max_choosers` manipulates external state 6 times vs 0 local accesses.",
+    "location": {
+      "line": 479
+    },
+    "context": "def update_max_choosers(topic)\n    # While saving the max choosers you should be careful; if there are users who have signed up for this particular\n    # topic and are on waitlist, then they have to be converted to confirmed topic based on the availability. But if\n    # there are choosers already and if there is an attempt to decrease the max choosers, as of now I am not allowing\n    # it.\n    if SignedUpTeam.find_by(topic_id: topic.id).nil? || topic.max_choosers == params[:topic][:max_choosers]",
+    "confidence": 0.95,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
+    "type": "INFORMATION_EXPERT",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
+    "score": 0.7,
+    "reason": "Method `ad_info` manipulates external state 9 times vs 5 local accesses.",
+    "location": {
+      "line": 496
+    },
+    "context": "def ad_info(_assignment_id, topic_id)\n    @ad_information = []\n    @signed_up_teams = SignedUpTeam.where(topic_id: topic_id)\n    # Iterate through the results of the query and get the required attributes\n    @signed_up_teams.each do |signed_up_team|\n      team = signed_up_team.team",
+    "confidence": 0.9,
+    "justification": "Heuristic fallback confirmation based on strong static signals.",
+    "suggestion": "Extract collaborators and follow the cited principle."
+  },
+  {
     "type": "ENCAPSULATION",
-    "file": "test_code/sample.rb",
-    "class": "GodClass",
+    "file": "/Users/aarya.rajoju/CODE/temp/ruby-code-parser-work/temp_downloads/app_controllers_sign_up_sheet_controller.rb",
+    "class": "SignUpSheetController",
     "score": 1.0,
     "reason": "Has 100.0% public methods (limit: 60.0%).",
     "location": {
-      "line": 5
+      "line": 11
     },
-    "context": "class GodClass\n  def initialize\n    #...\n  end\n\n  def load_users\n    #...\n  end",
+    "context": "class SignUpSheetController < ApplicationController\n  include AuthorizationHelper\n\n  require 'rgl/adjacency'\n  require 'rgl/dot'\n  require 'rgl/topsort'\n\n  def action_allowed?",
     "confidence": 0.95,
     "justification": "Heuristic fallback confirmation based on strong static signals.",
     "suggestion": "Extract collaborators and follow the cited principle."

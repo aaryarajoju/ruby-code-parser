@@ -1,27 +1,39 @@
 require_relative 'container'
 
 class RubyCodeParser
-  Import = Dry::AutoInject(Container)
-
   class Facade
-    include Import['parser', 'enricher', 'detector', 'analyzer', 'reporter']
-
-    def run_analysis(file_path)
-      code = File.read(file_path)
-      ast = parser.parse(code)
-
-      ast.accept(enricher)
-      enriched_ast = enricher.result
-
-      ast.accept(detector)
-      candidates = detector.result
-      
-      validated_violations = analyzer.analyze(candidates)
-
-      reporter.generate(validated_violations)
-      
-    rescue => e
-      puts "Analysis failed: #{e.message}"
+    def initialize(
+      parser: Container['parser'],
+      semantic_builder: Container['semantic.builder'],
+      detector_pipeline: Container['detector.pipeline'],
+      analyzer: Container['analyzer'],
+      reporter: Container['reporter']
+    )
+      @parser = parser
+      @semantic_builder = semantic_builder
+      @detector_pipeline = detector_pipeline
+      @analyzer = analyzer
+      @reporter = reporter
     end
+
+    def run_analysis(paths)
+      project_ast = parser.parse_paths(Array(paths))
+      semantic_model = semantic_builder.build(project_ast)
+      candidates = detector_pipeline.run(semantic_model)
+      validated = analyzer.analyze(candidates, semantic_model)
+      reporter.generate(validated)
+      validated
+    rescue ParserError => e
+      warn "[Facade] Parsing failed: #{e.message}"
+      []
+    rescue StandardError => e
+      warn "[Facade] Analysis failed: #{e.message}"
+      warn e.backtrace.first(5).join("\n")
+      []
+    end
+
+    private
+
+    attr_reader :parser, :semantic_builder, :detector_pipeline, :analyzer, :reporter
   end
 end
