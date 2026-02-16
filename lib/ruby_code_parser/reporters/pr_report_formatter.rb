@@ -44,6 +44,11 @@ class RubyCodeParser
           lines << ""
         end
 
+        # Add LLM Analysis section if available
+        if result.llm_analysis
+          lines << format_llm_pr_analysis_markdown(result.llm_analysis)
+        end
+
         lines << "## Detailed Findings"
         lines << ""
 
@@ -68,6 +73,12 @@ class RubyCodeParser
               lines << "- **Class/Module:** `#{v[:class]}`"
               lines << "- **Line:** #{v.dig(:location, :line)}"
               lines << "- **Confidence:** #{format_confidence(v[:confidence])}"
+
+              # Add severity if available (from AI analysis)
+              if v[:severity]
+                lines << "- **Severity:** #{format_severity(v[:severity])}"
+              end
+
               lines << "- **Reason:** #{v[:reason]}"
 
               if v[:in_changed_code]
@@ -77,6 +88,33 @@ class RubyCodeParser
               if v[:justification]
                 lines << ""
                 lines << "**Analysis:** #{v[:justification]}"
+              end
+
+              # Add impact if available
+              if v[:impact]&.any?
+                lines << ""
+                lines << "**Impact:**"
+                v[:impact].each do |impact_item|
+                  lines << "- #{impact_item}"
+                end
+              end
+
+              # Add refactoring steps if available
+              if v[:refactoring_steps]&.any?
+                lines << ""
+                lines << "**Refactoring Steps:**"
+                v[:refactoring_steps].each_with_index do |step, step_idx|
+                  lines << "#{step_idx + 1}. #{step}"
+                end
+              end
+
+              # Add benefits if available
+              if v[:benefits]&.any?
+                lines << ""
+                lines << "**Benefits:**"
+                v[:benefits].each do |benefit|
+                  lines << "- ✨ #{benefit}"
+                end
               end
 
               if v[:suggestion]
@@ -93,6 +131,11 @@ class RubyCodeParser
               end
               lines << ""
             end
+          end
+
+          # Add LLM file review if available
+          if file_result.llm_review
+            lines << format_llm_file_review_markdown(file_result.llm_review)
           end
         end
 
@@ -463,6 +506,101 @@ class RubyCodeParser
         else
           'confidence-low'
         end
+      end
+
+      def format_severity(severity)
+        case severity&.to_sym
+        when :critical then '🔴 Critical'
+        when :high then '🟠 High'
+        when :medium then '🟡 Medium'
+        when :low then '🟢 Low'
+        else 'Medium'
+        end
+      end
+
+      def severity_class(severity)
+        case severity&.to_sym
+        when :critical then 'severity-critical'
+        when :high then 'severity-high'
+        when :medium then 'severity-medium'
+        when :low then 'severity-low'
+        else 'severity-medium'
+        end
+      end
+
+      def format_llm_pr_analysis_markdown(llm_analysis)
+        return "" unless llm_analysis
+
+        lines = []
+        lines << "## 🤖 AI Design Analysis"
+        lines << ""
+        lines << "**Impact Summary:** #{llm_analysis.impact_summary}"
+        lines << ""
+
+        if llm_analysis.concerns&.any?
+          lines << "### Design Concerns"
+          llm_analysis.concerns.each do |concern|
+            lines << "- ⚠️ #{concern}"
+          end
+          lines << ""
+        end
+
+        if llm_analysis.recommendations&.any?
+          lines << "### Recommendations"
+          llm_analysis.recommendations.each do |rec|
+            lines << "- 💡 #{rec}"
+          end
+          lines << ""
+        end
+
+        approval_badge = case llm_analysis.approval
+                         when 'approve' then '✅ Approve'
+                         when 'request_changes' then '🔴 Request Changes'
+                         else '⚪ Neutral'
+                         end
+        lines << "**Assessment:** #{approval_badge} (Confidence: #{(llm_analysis.confidence * 100).round}%)"
+        lines << ""
+        lines.join("\n")
+      end
+
+      def format_llm_file_review_markdown(llm_review)
+        return "" unless llm_review
+
+        lines = []
+        lines << ""
+        lines << "#### 🤖 AI Insights"
+        lines << ""
+
+        if llm_review.summary
+          lines << "*#{llm_review.summary}*"
+          lines << ""
+        end
+
+        if llm_review.strengths&.any?
+          lines << "**Strengths:**"
+          llm_review.strengths.each do |strength|
+            lines << "- ✨ #{strength}"
+          end
+          lines << ""
+        end
+
+        if llm_review.weaknesses&.any?
+          lines << "**Areas for Improvement:**"
+          llm_review.weaknesses.each do |weakness|
+            lines << "- 🔧 #{weakness}"
+          end
+          lines << ""
+        end
+
+        if llm_review.recommendations&.any?
+          lines << "**Specific Recommendations:**"
+          llm_review.recommendations.each do |rec|
+            lines << "- 💡 #{rec}"
+          end
+          lines << ""
+        end
+
+        lines.join("\n")
       end
 
       def h(text)

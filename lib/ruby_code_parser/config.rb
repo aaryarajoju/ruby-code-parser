@@ -150,14 +150,15 @@ class RubyCodeParser
     end
 
     def load_from_env
+      env_llm = {}
+      env_llm[:api_key] = ENV['OPENAI_API_KEY'] if ENV['OPENAI_API_KEY']
+      env_llm[:model] = ENV['OPENAI_MODEL'] if ENV['OPENAI_MODEL']
+
       {
         github: {
           token: ENV['GITHUB_TOKEN']
-        },
-        llm: {
-          api_key: ENV['OPENAI_API_KEY'],
-          model: ENV['OPENAI_MODEL']
-        }.compact
+        }.compact,
+        llm: env_llm
       }
     end
 

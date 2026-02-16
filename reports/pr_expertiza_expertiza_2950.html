@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design Principles Analysis - PR #2950</title>
+  <style>
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-tertiary: #21262d;
+      --text-primary: #c9d1d9;
+      --text-secondary: #8b949e;
+      --accent-blue: #58a6ff;
+      --accent-green: #3fb950;
+      --accent-yellow: #d29922;
+      --accent-red: #f85149;
+      --accent-purple: #a371f7;
+      --border-color: #30363d;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: 2rem;
+    }
+    
+    .container { max-width: 1200px; margin: 0 auto; }
+    
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 1.5rem;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.5rem;
+    }
+    
+    h2 {
+      font-size: 1.4rem;
+      margin: 2rem 0 1rem;
+      color: var(--accent-blue);
+    }
+    
+    h3 {
+      font-size: 1.1rem;
+      margin: 1.5rem 0 0.75rem;
+      color: var(--text-primary);
+    }
+    
+    .pr-info {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    
+    .pr-info a {
+      color: var(--accent-blue);
+      text-decoration: none;
+    }
+    
+    .pr-info a:hover { text-decoration: underline; }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin: 1rem 0;
+    }
+    
+    .stat-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1rem;
+      text-align: center;
+    }
+    
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--accent-blue);
+    }
+    
+    .stat-card .label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 0.25rem;
+    }
+    
+    .stat-card.warning .value { color: var(--accent-yellow); }
+    .stat-card.danger .value { color: var(--accent-red); }
+    .stat-card.success .value { color: var(--accent-green); }
+    
+    .file-section {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      margin: 1rem 0;
+      overflow: hidden;
+    }
+    
+    .file-header {
+      background: var(--bg-tertiary);
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .file-name { font-family: monospace; font-weight: bold; }
+    
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    
+    .badge-added { background: rgba(63, 185, 80, 0.2); color: var(--accent-green); }
+    .badge-modified { background: rgba(210, 153, 34, 0.2); color: var(--accent-yellow); }
+    .badge-removed { background: rgba(248, 81, 73, 0.2); color: var(--accent-red); }
+    
+    .violation {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .violation:last-child { border-bottom: none; }
+    
+    .violation-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    
+    .violation-type {
+      font-weight: bold;
+      color: var(--accent-purple);
+    }
+    
+    .confidence {
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+    
+    .confidence-high { background: rgba(248, 81, 73, 0.2); color: var(--accent-red); }
+    .confidence-medium { background: rgba(210, 153, 34, 0.2); color: var(--accent-yellow); }
+    .confidence-low { background: rgba(63, 185, 80, 0.2); color: var(--accent-green); }
+    
+    .violation-meta {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.5rem;
+    }
+    
+    .violation-reason { margin: 0.75rem 0; }
+    
+    .code-block {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 0.75rem;
+      font-family: monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin-top: 0.75rem;
+    }
+    
+    .changed-indicator {
+      background: rgba(88, 166, 255, 0.2);
+      color: var(--accent-blue);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      margin-left: 0.5rem;
+    }
+    
+    .no-violations {
+      padding: 1rem;
+      color: var(--accent-green);
+      text-align: center;
+    }
+    
+    .suggestion {
+      background: rgba(163, 113, 247, 0.1);
+      border-left: 3px solid var(--accent-purple);
+      padding: 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+    }
+    
+    footer {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-color);
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Design Principles Analysis Report</h1>
+    
+    <div class="pr-info">
+      <h2 style="margin-top: 0;">Pull Request #2950</h2>
+      <p><strong>E2529. Testing for the Questionnaire Helper in Expertiza</strong></p>
+      <p>
+        <strong>Repository:</strong> expertiza/expertiza |
+        <strong>Author:</strong> ishani-rajput |
+        <strong>State:</strong> open
+        
+      </p>
+      <p><a href="https://github.com/expertiza/expertiza/pull/2950" target="_blank">View on GitHub →</a></p>
+    </div>
+    
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="value">2</div>
+        <div class="label">Files Analyzed</div>
+      </div>
+      <div class="stat-card success">
+        <div class="value">0</div>
+        <div class="label">Total Violations</div>
+      </div>
+      <div class="stat-card success">
+        <div class="value">0</div>
+        <div class="label">In Changed Code</div>
+      </div>
+      <div class="stat-card success">
+        <div class="value">0</div>
+        <div class="label">High Severity</div>
+      </div>
+    </div>
+    
+    
+    
+    <h2>Detailed Findings</h2>
+    
+    
+    <div class="file-section">
+      <div class="file-header">
+        <span class="file-name">app/helpers/questionnaire_helper.rb</span>
+        <span>
+          <span class="badge badge-modified">modified</span>
+          
+          <span style="color: var(--accent-green)">+1</span>
+          <span style="color: var(--accent-red)">-0</span>
+          
+        </span>
+      </div>
+      
+      
+      <div class="no-violations">✓ No design principle violations detected</div>
+      
+    </div>
+    
+    <div class="file-section">
+      <div class="file-header">
+        <span class="file-name">spec/helpers/questionnaire_helper_spec.rb</span>
+        <span>
+          <span class="badge badge-added">added</span>
+          
+          <span style="color: var(--accent-green)">+329</span>
+          <span style="color: var(--accent-red)">-0</span>
+          
+        </span>
+      </div>
+      
+      
+      <div class="no-violations">✓ No design principle violations detected</div>
+      
+    </div>
+    
+    
+    <footer>
+      Report generated at 2026-02-04T18:53:08-05:00
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "pull_request": {
+    "repo": "expertiza/expertiza",
+    "number": 2950,
+    "title": "E2529. Testing for the Questionnaire Helper in Expertiza",
+    "author": "ishani-rajput",
+    "url": "https://github.com/expertiza/expertiza/pull/2950",
+    "state": "open",
+    "merged": false
+  },
+  "summary": {
+    "pr_title": "E2529. Testing for the Questionnaire Helper in Expertiza",
+    "files_analyzed": 2,
+    "files_with_violations": 0,
+    "total_violations": 0,
+    "violations_in_changed_code": 0,
+    "violations_by_type": {},
+    "high_severity_count": 0,
+    "report_mode": "changed_code_only"
+  },
+  "files_analyzed": 2,
+  "total_violations": 0,
+  "violations": [],
+  "file_details": [
+    {
+      "filename": "app/helpers/questionnaire_helper.rb",
+      "status": "modified",
+      "diff_summary": "1 addition(s), 0 deletion(s) in 1 hunk(s)",
+      "changes_analysis": {
+        "lines_added": 1,
+        "lines_deleted": 0
+      },
+      "violations_count": 0,
+      "violations": []
+    },
+    {
+      "filename": "spec/helpers/questionnaire_helper_spec.rb",
+      "status": "added",
+      "diff_summary": "329 addition(s), 0 deletion(s) in 1 hunk(s)",
+      "changes_analysis": {
+        "lines_added": 329,
+        "lines_deleted": 0
+      },
+      "violations_count": 0,
+      "violations": []
+    }
+  ],
+  "metadata": {
+    "analyzed_at": "2026-02-04T18:53:08-05:00",
+    "analyzer_version": "1.0.0",
+    "config": {
+      "min_confidence": 0.6
+    }
+  }
+}

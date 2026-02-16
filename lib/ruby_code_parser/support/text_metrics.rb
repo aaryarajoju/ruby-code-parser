@@ -1,67 +1,113 @@
-require 'digest'
-
 class RubyCodeParser
   module Support
+    # TextMetrics provides helper functions for analyzing code text
     module TextMetrics
       module_function
 
-      def call_chain_lengths(source)
-        return [] unless source
+      # Calculate similarity between two strings (0.0 to 1.0)
+      def similarity(str1, str2)
+        return 1.0 if str1 == str2
+        return 0.0 if str1.nil? || str2.nil? || str1.empty? || str2.empty?
 
-        source.lines.flat_map do |line|
-          line.scan(/(?:[a-z_]\w*\.){2,}[a-z_]\w*/i).map { |match| match.count('.') + 1 }
+        # Normalize whitespace
+        s1 = normalize(str1)
+        s2 = normalize(str2)
+
+        return 1.0 if s1 == s2
+
+        # Simple token-based similarity
+        tokens1 = s1.split(/\W+/)
+        tokens2 = s2.split(/\W+/)
+
+        return 0.0 if tokens1.empty? || tokens2.empty?
+
+        common = (tokens1 & tokens2).count
+        total = [tokens1.count, tokens2.count].max
+
+        common.to_f / total
+      end
+
+      # Normalize code for comparison
+      def normalize(code)
+        return '' if code.nil?
+
+        code
+          .gsub(/\s+/, ' ')      # Collapse whitespace
+          .gsub(/#.*$/, '')      # Remove comments
+          .strip
+      end
+
+      # Count lines of code (excluding blank lines and comments)
+      def loc(code)
+        return 0 if code.nil? || code.empty?
+
+        code.lines.count do |line|
+          stripped = line.strip
+          !stripped.empty? && !stripped.start_with?('#')
         end
       end
 
-      def instantiations(source)
-        return [] unless source
+      # Calculate cyclomatic complexity approximation
+      def cyclomatic_complexity(code)
+        return 1 if code.nil? || code.empty?
 
-        source.scan(/\b([A-Z]\w*(?:::\w+)*)\.new\b/).flatten
+        # Count decision points
+        decision_keywords = %w[if unless elsif else when while until for rescue]
+        
+        count = 1  # Base complexity
+        decision_keywords.each do |keyword|
+          count += code.scan(/\b#{keyword}\b/).count
+        end
+
+        # Count boolean operators
+        count += code.scan(/\b(and|or|&&|\|\|)\b/).count
+
+        count
       end
 
-      def attr_macro_counts(source)
-        {
-          attr_reader: source.scan(/\battr_reader\b/).length,
-          attr_writer: source.scan(/\battr_writer\b/).length,
-          attr_accessor: source.scan(/\battr_accessor\b/).length
-        }
+      # Extract method signature for hashing
+      def method_signature(name, parameters)
+        "#{name}(#{parameters&.join(', ')})"
       end
 
-      def included_modules(source)
-        source.scan(/\binclude\s+([A-Z]\w*(?:::\w+)*)/).flatten
+      # Generate structural hash for duplicate detection
+      def structural_hash(code)
+        return 0 if code.nil? || code.empty?
+
+        # Normalize and remove literals
+        normalized = code
+          .gsub(/"[^"]*"/, '""')      # Remove string literals
+          .gsub(/'[^']*'/, "''")      # Remove single-quoted strings
+          .gsub(/:\w+/, ':sym')       # Normalize symbols
+          .gsub(/\d+/, '0')           # Normalize numbers
+          .gsub(/\s+/, ' ')           # Collapse whitespace
+          .strip
+
+        normalized.hash
       end
 
-      def extended_modules(source)
-        source.scan(/\bextend\s+([A-Z]\w*(?:::\w+)*)/).flatten
-      end
+      # Calculate readability score (0.0 to 1.0, higher is more readable)
+      def readability_score(code)
+        return 1.0 if code.nil? || code.empty?
 
-      def method_signature(body_source)
-        body_source.lines.first.to_s.strip
-      end
+        penalties = 0.0
 
-      def instance_variables(body_source)
-        body_source.scan(/@[\w]+/).map(&:strip).uniq
-      end
+        # Penalize very long lines
+        code.lines.each do |line|
+          penalties += 0.05 if line.length > 100
+          penalties += 0.1 if line.length > 120
+        end
 
-      def conditional_dispatch_count(source)
-        source.scan(/\.(?:is_a\?|instance_of\?)/).length +
-          source.scan(/case\s+[A-Z]/).length
-      end
+        # Penalize deep nesting
+        max_indent = code.lines.map { |l| l[/^\s*/].length }.max || 0
+        penalties += (max_indent / 4) * 0.05 if max_indent > 12
 
-      def chain_excerpt(method_info, max_lines: 6)
-        snippet = method_info.body_source.lines.first(max_lines).join.strip
-        snippet.empty? ? method_info.body_source.strip : snippet
-      end
+        # Penalize very long methods
+        loc_count = loc(code)
+        penalties += 0.1 if loc_count > 20
+        penalties += 0.2 if loc_count > 40
 
-      def normalized_body_hash(body_source)
-        Digest::SHA1.hexdigest(body_source.gsub(/\s+/, ' ').strip)
-      end
-
-      def information_distribution(source)
-        {
-          ivar: source.scan(/@[\w]+/).length,
-          external: source.scan(/\b[a-z_]\w*\.[a-z_]\w*/).length
-        }
+        [1.0 - penalties, 0.0].max
       end
     end
   end

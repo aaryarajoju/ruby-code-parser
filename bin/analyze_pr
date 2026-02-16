@@ -15,6 +15,7 @@
 #   --output DIR      Output directory for reports (default: "reports")
 #   --format FMT      Output formats: json,md,html (default: all)
 #   --config FILE     Config file path (YAML or JSON)
+#   --[no-]llm        Enable/disable LLM validation (overrides config)
 #   --verbose         Enable verbose output
 #   --help            Show this help
 
@@ -34,6 +35,7 @@ require_relative '../lib/ruby_code_parser/config'
 require_relative '../lib/ruby_code_parser/services/github_service'
 require_relative '../lib/ruby_code_parser/services/diff_analyzer'
 require_relative '../lib/ruby_code_parser/services/pull_request_analyzer'
+require_relative '../lib/ruby_code_parser/services/llm_file_analyzer'
 require_relative '../lib/ruby_code_parser/reporters/pr_report_formatter'
 require_relative '../lib/ruby_code_parser/reporters/pr_report_service'
 
@@ -47,7 +49,9 @@ class PRAnalyzerCLI
       config_file: nil,
       filter: nil,
       csv_file: nil,
-      report_only_changed: true  # Only report violations in changed code
+      report_only_changed: true,  # Only report violations in changed code
+      llm_enabled: nil,  # nil = use config file, true/false = override
+      debug_llm: false  # Enable LLM debug logging
     }
   end
 
@@ -119,6 +123,14 @@ class PRAnalyzerCLI
 
       opts.on("--[no-]changed-only", "Only report violations in changed code (default: true)") do |v|
         @options[:report_only_changed] = v
+      end
+
+      opts.on("--[no-]llm", "Enable LLM validation (overrides config)") do |v|
+        @options[:llm_enabled] = v
+      end
+
+      opts.on("--debug-llm", "Enable LLM debug logging (saves raw responses to llm_debug/)") do
+        @options[:debug_llm] = true
       end
 
       opts.on("-h", "--help", "Show this help") do
@@ -198,17 +210,42 @@ class PRAnalyzerCLI
     )
 
     diff_analyzer = RubyCodeParser::Services::DiffAnalyzer.new
-    facade = RubyCodeParser::Facade.new
+
+    # Pass the loaded config to the facade so LLM settings are available
+    # Override llm_enabled if CLI flag was provided
+    facade_config = config.to_h
+    if !@options[:llm_enabled].nil?
+      facade_config[:llm_enabled] = @options[:llm_enabled]
+    end
+    # Also pass verbose option so LLM status messages appear
+    facade_config[:verbose] = @options[:verbose]
+
+    llm_runtime = resolve_llm_runtime_state(facade_config)
+    log_llm_runtime(llm_runtime)
+
+    facade = RubyCodeParser::Facade.new(config: facade_config)
+
+    # Create LLMFileAnalyzer when LLM is active
+    llm_analyzer = nil
+    if llm_runtime[:active]
+      llm_config = facade_config[:llm] || {}
+      llm_analyzer = RubyCodeParser::Services::LLMFileAnalyzer.new(
+        config: llm_config.merge(verbose: @options[:verbose], debug_llm: @options[:debug_llm])
+      )
+      puts "[LLM] File/PR-level analysis enabled" if @options[:verbose]
+    end
 
     RubyCodeParser::Services::PullRequestAnalyzer.new(
       github_service: github_service,
       diff_analyzer: diff_analyzer,
       facade: facade,
+      llm_analyzer: llm_analyzer,
       config: {
         temp_dir: File.join(Dir.pwd, 'temp_downloads'),
         cleanup_temp: true,
         verbose: @options[:verbose],
-        report_only_changed: @options[:report_only_changed]
+        report_only_changed: @options[:report_only_changed],
+        llm_validation_active: llm_runtime[:active]
       }
     )
   end
@@ -224,7 +261,39 @@ class PRAnalyzerCLI
   end
 
   def load_config
-    RubyCodeParser::Config.new(config_file: @options[:config_file])
+    # Load config from specified file, or default to config/default.yml or config.yml
+    config_file = @options[:config_file]
+    config_file ||= 'config/default.yml' unless File.exist?('config.yml')
+    config_file ||= 'config.yml'
+    RubyCodeParser::Config.new(config_file: config_file)
+  end
+
+  def resolve_llm_runtime_state(facade_config)
+    llm_config = facade_config[:llm] || {}
+    requested = if !facade_config[:llm_enabled].nil?
+                  facade_config[:llm_enabled]
+                else
+                  llm_config[:enabled] || false
+                end
+
+    api_key_present = !!(llm_config[:api_key] || ENV['OPENAI_API_KEY'])
+    {
+      requested: requested,
+      api_key_present: api_key_present,
+      active: requested && api_key_present
+    }
+  end
+
+  def log_llm_runtime(state)
+    return unless @options[:verbose]
+
+    if state[:active]
+      puts "[LLM] Validation is active"
+    elsif state[:requested]
+      puts "[LLM] Validation requested but OPENAI_API_KEY is missing; falling back to heuristic validation"
+    else
+      puts "[LLM] Validation is disabled (--no-llm or config)"
+    end
   end
 end
 

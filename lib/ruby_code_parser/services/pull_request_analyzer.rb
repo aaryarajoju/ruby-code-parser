@@ -13,6 +13,7 @@ class RubyCodeParser
         :summary,
         :violations,
         :analysis_metadata,
+        :llm_analysis,
         keyword_init: true
       ) do
         def to_h
@@ -31,7 +32,8 @@ class RubyCodeParser
             total_violations: violations.count,
             violations: violations.map(&:to_h),
             file_details: file_results.map { |fr| fr.to_h },
-            metadata: analysis_metadata
+            metadata: analysis_metadata,
+            llm_analysis: llm_analysis&.to_h
           }
         end
 
@@ -47,6 +49,7 @@ class RubyCodeParser
         :diff_analysis,
         :violations,
         :local_path,
+        :llm_review,
         keyword_init: true
       ) do
         def to_h
@@ -59,7 +62,8 @@ class RubyCodeParser
               lines_deleted: diff_analysis.total_deletions
             } : nil,
             violations_count: violations.count,
-            violations: violations.map(&:to_h)
+            violations: violations.map(&:to_h),
+            llm_review: llm_review&.to_h
           }
         end
       end
@@ -68,11 +72,13 @@ class RubyCodeParser
         github_service:,
         diff_analyzer:,
         facade:,
+        llm_analyzer: nil,
         config: {}
       )
         @github_service = github_service
         @diff_analyzer = diff_analyzer
         @facade = facade
+        @llm_analyzer = llm_analyzer
         @config = default_config.merge(config)
       end
 
@@ -100,6 +106,9 @@ class RubyCodeParser
         file_results = analyze_files(ruby_files, pr_info)
         all_violations = file_results.flat_map(&:violations)
 
+        # Run LLM analysis if available
+        llm_pr_analysis = run_llm_pr_analysis(pr_info, file_results, all_violations)
+
         PRAnalysisResult.new(
           pr_info: pr_info,
           file_results: file_results,
@@ -108,8 +117,10 @@ class RubyCodeParser
           analysis_metadata: {
             analyzed_at: Time.now.iso8601,
             analyzer_version: '1.0.0',
-            config: @config.slice(:analyze_only_diff, :min_confidence)
-          }
+            config: @config.slice(:analyze_only_diff, :min_confidence),
+            llm_enabled: @config[:llm_validation_active] || @llm_analyzer&.enabled? || false
+          },
+          llm_analysis: llm_pr_analysis
         )
       ensure
         cleanup_temp_files if @config[:cleanup_temp]
@@ -154,23 +165,38 @@ class RubyCodeParser
             status: 'removed',
             diff_analysis: diff_analysis,
             violations: [],
-            local_path: nil
+            local_path: nil,
+            llm_review: nil
           )
         end
 
-        # Download and analyze the file
+        # Download the file
         local_path = download_file(file_change)
-        violations = run_analysis(local_path, file_change, diff_analysis)
+        file_content = File.read(local_path)
+
+        # BRANCH: Choose analysis mode based on llm_validation_active
+        if @config[:llm_validation_active]
+          # LLM-FIRST MODE: Bypass heuristic detection
+          log "    [LLM Mode] Detecting violations with AI..." if @config[:verbose]
+          violations = run_llm_detection(local_path, file_content, diff_analysis, changes_info)
+        else
+          # HEURISTIC MODE: Use AST-based detection (default)
+          violations = run_analysis(local_path, file_change, diff_analysis)
+        end
 
         # Enrich violations with diff context
         enriched_violations = enrich_with_diff_context(violations, diff_analysis, changes_info)
+
+        # Run LLM file review ONLY in heuristic mode (skip in LLM-first mode to avoid redundant API calls)
+        llm_review = @config[:llm_validation_active] ? nil : run_llm_file_review(local_path, enriched_violations)
 
         FileAnalysisResult.new(
           filename: file_change.filename,
           status: file_change.status,
           diff_analysis: diff_analysis,
           violations: enriched_violations,
-          local_path: local_path
+          local_path: local_path,
+          llm_review: llm_review
         )
       rescue => e
         log "    [ERROR] #{e.message}"
@@ -179,7 +205,8 @@ class RubyCodeParser
           status: 'error',
           diff_analysis: nil,
           violations: [],
-          local_path: nil
+          local_path: nil,
+          llm_review: nil
         )
       end
 
@@ -200,6 +227,42 @@ class RubyCodeParser
         @facade.run_analysis(local_path)
       rescue => e
         log "    [WARN] Analysis failed: #{e.message}"
+        []
+      end
+
+      def run_llm_detection(local_path, file_content, diff_analysis, changes_info)
+        return [] unless @llm_analyzer&.enabled?
+
+        # Prepare diff context for focused analysis
+        diff_context = {
+          changed_lines: diff_analysis&.changed_line_numbers&.to_a,
+          methods_added: changes_info[:methods_added],
+          methods_removed: changes_info[:methods_removed]
+        }
+
+        # Call LLM to detect violations
+        detected = @llm_analyzer.detect_violations(
+          local_path,
+          file_content,
+          diff_context: diff_context
+        )
+
+        # Convert LLM violations to EnrichedViolation format
+        detected.map do |v|
+          EnrichedViolation.new(nil, v.merge(
+            in_changed_code: true,  # LLM violations are considered relevant
+            near_changed_line: true,
+            in_modified_method: false,
+            diff_context: {
+              lines_added: diff_analysis&.total_additions || 0,
+              lines_deleted: diff_analysis&.total_deletions || 0,
+              methods_added: changes_info[:methods_added] || [],
+              methods_removed: changes_info[:methods_removed] || []
+            }
+          ))
+        end
+      rescue => e
+        log "    [WARN] LLM detection failed: #{e.message}" if @config[:verbose]
         []
       end
 
@@ -259,6 +322,40 @@ class RubyCodeParser
           high_severity_count: all_violations.count { |v| (v.to_h[:confidence] || 0) >= 0.8 },
           report_mode: @config[:report_only_changed] ? 'changed_code_only' : 'all_violations'
         }
+      end
+
+      def run_llm_file_review(local_path, violations)
+        return nil unless @llm_analyzer&.enabled?
+
+        # Create a minimal ProjectFile for LLM analysis
+        project_file = RubyCodeParser::ProjectFile.new(
+          path: local_path,
+          source: File.read(local_path),
+          ast: nil,
+          classes: [],
+          modules: []
+        )
+
+        @llm_analyzer.analyze_file(local_path, project_file, violations)
+      rescue => e
+        log "    [AIExplanationService] [WARN] LLM file review failed: #{e.message}" if @config[:verbose]
+        nil
+      end
+
+      def run_llm_pr_analysis(pr_info, file_results, all_violations)
+        return nil unless @llm_analyzer&.enabled?
+
+        pr_info_hash = {
+          title: pr_info.title,
+          repo: pr_info.repo,
+          number: pr_info.number,
+          author: pr_info.author
+        }
+
+        @llm_analyzer.analyze_pr(pr_info_hash, file_results)
+      rescue => e
+        log "  [AIExplanationService] [WARN] LLM PR analysis failed: #{e.message}" if @config[:verbose]
+        nil
       end
 
       def cleanup_temp_files

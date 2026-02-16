@@ -81,12 +81,30 @@ detectors:
 
 # LLM settings for validation (optional)
 llm:
-  enabled: false
-  provider: openai
-  model: gpt-4o-mini
+  enabled: true
+  provider: openrouter
+  base_url: https://openrouter.ai/api/v1
+  model: openai/gpt-4o-mini
   temperature: 0.2
+  max_tokens: 2000
+  timeout: 30
   # API key is typically set via OPENAI_API_KEY environment variable
   # api_key: null
+
+  # LLM validation options
+  validation:
+    enabled: true          # Use LLM to validate violations (requires llm.enabled: true)
+    fallback_to_heuristic: true  # Fall back to heuristic if LLM fails
+
+  # LLM file review options
+  file_review:
+    enabled: true          # Generate AI insights for each file
+    max_files: 20          # Maximum files to analyze with LLM per PR
+
+  # LLM PR analysis options
+  pr_analysis:
+    enabled: true          # Generate overall PR design assessment
+    include_recommendations: true
 
 # Report generation settings
 reports:

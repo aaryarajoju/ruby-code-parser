@@ -1,108 +1,58 @@
-require 'json'
-require_relative 'data_models'
-require_relative 'strategies/validation/prompt_strategies'
-
 class RubyCodeParser
-  class NullLLMClient
-    def chat(parameters:)
-      confidence = [[parameters[:messages].last[:content].length / 400.0, 0.55].max, 0.95].min
-      payload = {
-        confidence: confidence,
-        justification: 'Heuristic fallback confirmation based on strong static signals.',
-        suggestion: 'Extract collaborators and follow the cited principle.'
-      }
-
-      {
-        'choices' => [
-          { 'message' => { 'content' => JSON.dump(payload) } }
-        ]
-      }
-    end
-  end
-
-  class ViolationAnalyzer
-    def initialize(llm_client:, strategy_map:, approval_threshold: 0.6)
+  # Analyzer validates violation candidates using LLM or heuristic strategies
+  #
+  # When LLM is not available, it falls back to heuristic validation
+  # which uses the detector's confidence scores.
+  class Analyzer
+    def initialize(validation_strategies: {}, llm_client: nil, config: {})
+      @strategies = validation_strategies
       @llm_client = llm_client
-      @strategy_map = strategy_map
-      @approval_threshold = approval_threshold
+      @config = default_config.merge(config)
+      @default_strategy = Strategies::Validation::HeuristicValidationStrategy.new(
+        min_confidence: @config[:min_confidence]
+      )
     end
 
-    def analyze(candidates, semantic_model)
-      candidates.map do |candidate|
-        strategy = @strategy_map[candidate.type] || @strategy_map[:default]
-        prompt = strategy.build_prompt(candidate: candidate, semantic_model: semantic_model)
-        response = fetch_response(prompt)
-        validated = cap_confidence(candidate, parse_response(response, candidate))
-        next if validated.confidence < @approval_threshold
+    # Analyze and validate violation candidates
+    # @param candidates [Array<ViolationCandidate>] Candidates from detectors
+    # @return [Array<ValidatedViolation>] Validated violations
+    def analyze(candidates)
+      return [] if candidates.nil? || candidates.empty?
 
-        validated
-      end.compact
+      candidates.map do |candidate|
+        validate_candidate(candidate)
+      end.select do |violation|
+        violation.is_violation && violation.confidence >= @config[:min_confidence]
+      end
     end
 
     private
 
-    def fetch_response(prompt)
-      return fallback(prompt) unless @llm_client.respond_to?(:chat)
-
-      @llm_client.chat(
-        parameters: {
-          model: ENV.fetch('OPENAI_MODEL', 'gpt-4o-mini'),
-          temperature: 0.2,
-          messages: [
-            { role: 'system', content: 'You are a senior software design reviewer confirming SOLID violations.' },
-            { role: 'user', content: prompt }
-          ]
-        }
-      )
-    rescue StandardError => e
-      warn "[ViolationAnalyzer] Falling back to heuristic validation (#{e.message})"
-      fallback(prompt)
-    end
-
-    def fallback(prompt)
-      confidence = [[prompt.length / 500.0, 0.55].max, 0.9].min
-      payload = {
-        confidence: confidence,
-        justification: 'Static heuristics produced a strong signal; LLM unavailable.',
-        suggestion: 'Refactor per reported guideline.'
-      }
-
+    def default_config
       {
-        'choices' => [
-          { 'message' => { 'content' => JSON.dump(payload) } }
-        ]
+        min_confidence: 0.6,
+        use_llm: false  # Default to heuristic-only
       }
     end
 
-    def parse_response(response, candidate)
-      content = response.dig('choices', 0, 'message', 'content').to_s.strip
-      data = JSON.parse(content, symbolize_names: true)
-      ValidatedViolation.new(
-        candidate: candidate,
-        confidence: data[:confidence].to_f,
-        justification: data[:justification] || 'LLM provided no justification.',
-        suggested_fix: data[:suggestion] || 'No suggestion provided.'
-      )
-    rescue JSON::ParserError
-      default_confidence = [candidate.score + 0.2, 0.95].min
-      ValidatedViolation.new(
-        candidate: candidate,
-        confidence: default_confidence,
-        justification: content.empty? ? 'Empty LLM response.' : content,
-        suggested_fix: 'Refactor per heuristic advice.'
-      )
+    def validate_candidate(candidate)
+      strategy = find_strategy(candidate.type)
+
+      begin
+        if @config[:use_llm] && @llm_client
+          strategy.validate(candidate, @llm_client)
+        else
+          strategy.validate(candidate, nil)
+        end
+      rescue => e
+        # Fallback to heuristic on any error
+        @default_strategy.validate(candidate, nil)
+      end
     end
 
-    def cap_confidence(candidate, validated)
-      cap = [validated.confidence, candidate.score.to_f + 0.2].min
-      return validated if cap == validated.confidence
-
-      ValidatedViolation.new(
-        candidate: validated.candidate,
-        confidence: cap,
-        justification: validated.justification,
-        suggested_fix: validated.suggested_fix
-      )
+    def find_strategy(type)
+      type_sym = type.to_s.downcase.to_sym
+      @strategies[type_sym] || @strategies[type] || @default_strategy
     end
   end
 end

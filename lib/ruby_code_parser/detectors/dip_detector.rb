@@ -1,29 +1,94 @@
-require_relative 'base_detector'
-
 class RubyCodeParser
   module Detectors
+    # DIPDetector detects Dependency Inversion Principle violations
+    #
+    # The Dependency Inversion Principle states that:
+    # - High-level modules should not depend on low-level modules
+    # - Both should depend on abstractions
+    #
+    # Violations are detected when:
+    # - Direct instantiation of concrete classes (ClassName.new)
+    # - Hard-coded class references in method bodies
+    # - No dependency injection used
     class DIPDetector < BaseDetector
-      private
-
       def default_config
-        { max_concretions: 2 }
+        {
+          enabled: true,
+          max_concretions: 3,  # Max direct instantiations
+          ignore_common: true  # Ignore common Ruby classes
+        }
       end
 
-      def analyze(class_info)
-        direct_news = class_info.instantiations.reject { |const, _| const.start_with?('I') }
-        count = direct_news.values.sum
-        return [] if count <= config[:max_concretions]
+      def detector_type
+        :DIP
+      end
 
-        constructor = class_info.method_infos.find { |method| method.name == 'initialize' }
-        arity = constructor&.arity.to_i
-        if arity.positive?
-          score = [count.to_f / (config[:max_concretions] + arity), 1.0].min
-        else
-          score = [0.7 + count * 0.05, 1.0].min
+      # Common Ruby classes that are OK to instantiate directly
+      COMMON_CLASSES = %w[
+        Array Hash String Integer Float Symbol
+        Time Date DateTime
+        File Dir
+        Struct OpenStruct
+        StringIO
+        Mutex Thread Queue
+        Set
+        Range Regexp
+        URI
+        JSON YAML
+        Logger
+        BigDecimal
+      ].freeze
+
+      def analyze(class_info, file_path: nil)
+        violations = []
+
+        all_methods = (class_info.methods || []) + (class_info.class_methods || [])
+
+        all_methods.each do |method_info|
+          concretions = find_concretions(method_info)
+          filtered = filter_common_classes(concretions)
+
+          if filtered.count > @config[:max_concretions]
+            score = calculate_score(filtered.count, @config[:max_concretions], @config[:max_concretions] * 2)
+
+            violations << build_candidate(
+              class_info,
+              method_info: method_info,
+              file_path: file_path,
+              score: score,
+              reason: "Method `#{method_info.name}` directly instantiates #{filtered.count} concrete classes: #{filtered.first(4).join(', ')}#{filtered.count > 4 ? '...' : ''}. Consider dependency injection.",
+              context: method_info.body_source&.lines&.first(8)&.join
+            )
+          end
         end
 
-        reason = "Directly instantiates #{count} concrete collaborators; prefer dependency injection."
-        [build_candidate(class_info, score: score, reason: reason)]
+        # Also check class-level instantiations
+        class_concretions = filter_common_classes(class_info.instantiations || [])
+        if class_concretions.uniq.count > @config[:max_concretions]
+          score = calculate_score(class_concretions.uniq.count, @config[:max_concretions], @config[:max_concretions] * 2)
+
+          violations << build_candidate(
+            class_info,
+            file_path: file_path,
+            score: score,
+            reason: "Class `#{class_info.name}` has high coupling with #{class_concretions.uniq.count} concrete classes. Consider using dependency injection.",
+            context: "# Direct dependencies: #{class_concretions.uniq.first(5).join(', ')}"
+          )
+        end
+
+        violations
+      end
+
+      private
+
+      def find_concretions(method_info)
+        method_info.instantiations || []
+      end
+
+      def filter_common_classes(classes)
+        return classes unless @config[:ignore_common]
+
+        classes.reject { |c| COMMON_CLASSES.include?(c.split('::').last) }
       end
     end
   end

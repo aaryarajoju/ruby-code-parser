@@ -1,23 +1,72 @@
-require_relative 'base_detector'
-
 class RubyCodeParser
   module Detectors
+    # ISPDetector detects Interface Segregation Principle violations
+    #
+    # The Interface Segregation Principle states that clients should not
+    # be forced to depend on interfaces they don't use.
+    #
+    # In Ruby (duck typing), this manifests as:
+    # - Modules with too many methods (fat interfaces)
+    # - Classes including modules but only using a few methods
+    # - Large public interfaces when smaller would suffice
     class ISPDetector < BaseDetector
-      private
-
       def default_config
-        { max_interface_methods: 6 }
+        {
+          enabled: true,
+          max_module_methods: 6,  # Max methods in a module
+          max_public_methods: 10  # Max public methods (interface size)
+        }
       end
 
-      def analyze(class_info)
-        return [] unless class_info.type == :module
+      def detector_type
+        :ISP
+      end
 
-        return [] if class_info.total_methods <= config[:max_interface_methods]
+      def analyze(class_info, file_path: nil)
+        violations = []
 
-        score = [class_info.total_methods.to_f / config[:max_interface_methods], 1.0].min
-        reason = "Module exposes #{class_info.total_methods} methods; split into focused interfaces."
+        # Check modules for fat interfaces
+        if class_info.type == :module
+          method_count = class_info.method_count
 
-        [build_candidate(class_info, score: score, reason: reason)]
+          if method_count > @config[:max_module_methods]
+            score = calculate_score(method_count, @config[:max_module_methods], @config[:max_module_methods] * 2)
+
+            violations << build_candidate(
+              class_info,
+              file_path: file_path,
+              score: score,
+              reason: "Module `#{class_info.name}` has #{method_count} methods (limit: #{@config[:max_module_methods]}). Consider splitting into smaller, focused modules.",
+              context: build_module_context(class_info)
+            )
+          end
+        end
+
+        # Check classes for large public interfaces
+        public_count = class_info.public_methods.count
+
+        if public_count > @config[:max_public_methods]
+          score = calculate_score(public_count, @config[:max_public_methods], @config[:max_public_methods] * 2)
+
+          violations << build_candidate(
+            class_info,
+            file_path: file_path,
+            score: score,
+            reason: "Class `#{class_info.name}` exposes #{public_count} public methods (limit: #{@config[:max_public_methods]}). Consider splitting the interface.",
+            context: "# Public methods: #{class_info.public_methods.first(6).map(&:name).join(', ')}#{public_count > 6 ? '...' : ''}"
+          )
+        end
+
+        violations
+      end
+
+      private
+
+      def build_module_context(class_info)
+        methods = (class_info.methods || []) + (class_info.class_methods || [])
+        method_names = methods.first(8).map(&:name).join(', ')
+        
+        "module #{class_info.name}\n  # Methods: #{method_names}#{methods.count > 8 ? '...' : ''}\nend"
       end
     end
   end
